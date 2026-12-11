@@ -3649,6 +3649,18 @@ async def test_eager_input_streaming_sent_to_openrouter(
         assert tool_param['eager_input_streaming'] is True
 
 
+def test_eager_input_streaming_sent_for_latest_alias() -> None:
+    """A `~provider/...` latest alias routes to the same Anthropic models, so the flag is forwarded too."""
+    model = OpenRouterModel('~anthropic/claude-haiku-latest', provider=OpenRouterProvider(api_key='test'))
+    my_tool = ToolDefinition(name='get_weather', description='Get weather for a city')
+
+    tool_param = model._map_tool_definition(  # type: ignore[reportPrivateUsage]
+        my_tool, AnthropicModelSettings(anthropic_eager_input_streaming=True)
+    )
+
+    assert tool_param['eager_input_streaming'] is True
+
+
 @pytest.mark.parametrize(
     ('usage', 'cost'),
     [
