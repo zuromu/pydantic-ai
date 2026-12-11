@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from inline_snapshot import snapshot
 
-from pydantic_ai import Agent, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai import Agent, ModelRequest, ModelResponse, TextPart, UserPromptPart, WebCitationSource
 from pydantic_ai.capabilities import BatchModelRequests, NativeTool
 from pydantic_ai.exceptions import (
     ModelAPIError,
@@ -526,6 +526,67 @@ async def test_anthropic_batch_results_read_every_result_type(allow_model_reques
     for status in ('canceled', 'expired'):
         with pytest.raises(ModelAPIError, match=UNRUN_MESSAGES[status]):
             model.batch_decode(results[status], requests[status])
+
+
+def test_anthropic_batch_result_reads_a_citation_of_a_page_fetched_earlier() -> None:
+    """A batch result reads a citation of a page fetched earlier as the URL, as `request()` does.
+
+    Unit test: the `char_location` citation carries a document index and character range, not the URL, so reading
+    it needs the request's messages.
+    """
+    page = 'Pydantic AI is a Python agent framework.'
+    history = [
+        ModelRequest.user_text_prompt('Fetch https://example.com/page'),
+        ModelResponse(
+            parts=[
+                NativeToolReturnPart(
+                    tool_name='web_fetch',
+                    tool_call_id='srvtoolu_1',
+                    provider_name='anthropic',
+                    content={
+                        'type': 'web_fetch_result',
+                        'url': 'https://example.com/page',
+                        'content': {
+                            'type': 'document',
+                            'source': {'type': 'text', 'media_type': 'text/plain', 'data': page},
+                        },
+                    },
+                )
+            ],
+            provider_name='anthropic',
+        ),
+        ModelRequest.user_text_prompt('What is it? Cite the page.'),
+    ]
+    message = _message(
+        [
+            {
+                'type': 'text',
+                'text': 'A Python agent framework.',
+                'citations': [
+                    {
+                        'type': 'char_location',
+                        'cited_text': page,
+                        'document_index': 0,
+                        'document_title': None,
+                        'start_char_index': 0,
+                        'end_char_index': len(page),
+                    }
+                ],
+            }
+        ]
+    )
+    result = BatchResult(
+        custom_id='item', status='succeeded', body=json.dumps({'type': 'succeeded', 'message': message})
+    )
+    request = BatchRequest(custom_id='item', messages=history, model_request_parameters=ModelRequestParameters())
+    model = AnthropicModel('claude-sonnet-4-5', provider=AnthropicProvider(api_key='test-key'))
+
+    [part] = model.batch_decode(result, request).parts
+
+    assert part.citations is not None
+    assert [source for source in part.citations[0].sources] == [
+        WebCitationSource(url='https://example.com/page', excerpts=[page])
+    ]
 
 
 async def test_anthropic_batch_result_reports_inference_geo(allow_model_requests: None) -> None:
