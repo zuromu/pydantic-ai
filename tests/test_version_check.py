@@ -220,6 +220,8 @@ def test_failed_responses_are_silent(response: httpx2.Response, monkeypatch: pyt
         pytest.param({'pypi': {'pydantic-ai-slim': {'other': '2.46.0'}}}, id='package-without-latest'),
         pytest.param({'pypi': {'pydantic-ai-slim': {'latest': 246}}}, id='non-string-version'),
         pytest.param({'pypi': {'pydantic-ai-slim': {'latest': '2.46.0\x1b[31m'}}}, id='unsafe-version'),
+        # `\d` matches these too, and `int()` parses them, so the version has to be refused here.
+        pytest.param({'pypi': {'pydantic-ai-slim': {'latest': '٩٩.0'}}}, id='non-ascii-digits'),
     ],
 )
 @pytest.mark.usefixtures('announced')

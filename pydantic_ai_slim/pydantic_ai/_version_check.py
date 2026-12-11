@@ -27,7 +27,8 @@ anything this doesn't recognise is ignored rather than treated as a malformed re
 """
 
 _CHECK_INTERVAL = 24 * 60 * 60
-_VERSION_PATTERN = re.compile(r'^\d+(?:\.\d+){0,3}$')
+# `\d` also matches non-ASCII digits such as '٩', which `int()` reads as 9: only plain digits are versions.
+_VERSION_PATTERN = re.compile(r'^\d+(?:\.\d+){0,3}$', re.ASCII)
 _RELEASE_PATTERN = re.compile(r'^\d+(?:\.\d+)*')
 _PRE_RELEASE_PATTERN = re.compile(r'^\d+(?:\.\d+)*[.-]?(?:a|b|c|rc|alpha|beta|pre|preview|dev)', re.IGNORECASE)
 _DISTRIBUTIONS = {'pydantic-ai-slim': 'pydantic-ai', 'pydantic-ai-harness': 'pydantic-ai-harness'}
