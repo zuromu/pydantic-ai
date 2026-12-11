@@ -1,5 +1,6 @@
 """Actionable terminal messages without changing exceptions delivered to plugins."""
 
+import re
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -7,6 +8,14 @@ if TYPE_CHECKING:
 
 _DETAIL = 200
 """Characters of each failed model's error or connection root cause to show; provider bodies can be long."""
+
+_HEADER_VALUE = re.compile(r"Illegal header value b'(?:\\.|[^'\\])*'|Illegal header value b\"(?:\\.|[^\"\\])*\"")
+"""A transport error's quoted header value, which can hold the credential that made the header invalid."""
+
+
+def _redact(text: str) -> str:
+    """Hide a rejected header's value, since a malformed credential is shown back in it."""
+    return _HEADER_VALUE.sub("Illegal header value b'[redacted]'", text)
 
 
 def _shorten(text: str) -> str:
@@ -35,7 +44,7 @@ def _connection_message(*, error: 'ModelConnectionError', chain: list[BaseExcept
     ]
     detail = f'model {error.model_name}' + (f', {error.phase}' if error.phase else '')
     if causes:
-        detail += f': {_shorten(causes[-1])}'
+        detail += f': {_shorten(_redact(causes[-1]))}'
     return f'{message} ({detail})'
 
 

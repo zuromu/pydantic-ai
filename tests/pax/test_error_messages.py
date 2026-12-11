@@ -166,6 +166,14 @@ def http_timeout_error() -> ModelHTTPError:
             f'Connection error. (model gpt-x, connect: line 1 {"x" * 190}...)',
         ),
         (
+            connection_error(httpx2.LocalProtocolError("Illegal header value b'Bearer sk-secret\\n'")),
+            "Connection error. (model gpt-x, connect: Illegal header value b'[redacted]')",
+        ),
+        (
+            connection_error(httpx2.LocalProtocolError('Illegal header value b"x-api-key: sk-se\'cret"')),
+            "Connection error. (model gpt-x, connect: Illegal header value b'[redacted]')",
+        ),
+        (
             connection_error(
                 httpcore2.RemoteProtocolError('Server disconnected without sending a response.'),
                 phase='read',
