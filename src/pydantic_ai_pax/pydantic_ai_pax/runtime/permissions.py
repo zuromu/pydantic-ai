@@ -137,13 +137,26 @@ ASK_COMMANDS = (*DEFAULT_ASK_COMMANDS, r'\bplaywright\s+install\b')
 """The harness's `'auto'` asks, plus the Chromium installer the `browser` plugin suggests."""
 
 
+_SETTINGS_SIBLINGS = (
+    'sessions.db',
+    'sessions.repl',
+    'plan.db',
+    'work-logs',
+    'input-history',
+    'telemetry.log',
+    'asyncio.log',
+)
+"""What Pax keeps beside its settings database, which `--database` moves with it: saved sessions and their REPL
+state, plans, reset work logs, input history, and the telemetry and asyncio logs."""
+
+
 def protected_paths(store: SettingsStore | None = None) -> tuple[str, ...]:
     """Globs for Pax's own settings, which the agent may not change without asking outside `full`.
 
     The user's Pax folder (its settings database, credential files, and plugins folder) under its name and its
-    name before the rename, the `store`'s settings database and plugins folder when they are elsewhere, every
-    project's `.pax/` and `.clai/` folders, the user's Git config files, and every repository's `.git/hooks/` and
-    Git config files, including a submodule's, each as written and resolved.
+    name before the rename, the `store`'s settings database, the files Pax keeps beside it, and its plugins folder
+    when they are elsewhere, every project's `.pax/` and `.clai/` folders, the user's Git config files, and every
+    repository's `.git/hooks/` and Git config files, including a submodule's, each as written and resolved.
     """
     # Both names whichever `config_dir` returns, as a folder under the other one would be used on the next start.
     folder = config_dir()
@@ -154,8 +167,13 @@ def protected_paths(store: SettingsStore | None = None) -> tuple[str, ...]:
     directories += [Path.home() / '.gitconfig', folder.parent / 'git' / 'config']
     patterns = [form for directory in directories for form in _spellings(directory)]
     if store is not None:
-        # The database's `-wal`, `-shm`, and `-journal` files too.
-        patterns += [f'{form}*' for form in _spellings(store.path)]
+        # The database's `-wal`, `-shm`, and `-journal` files too, and the files Pax keeps beside it, which
+        # `--database` moves with it.
+        patterns += [
+            f'{form}*'
+            for path in (store.path, *(store.path.with_name(name) for name in _SETTINGS_SIBLINGS))
+            for form in _spellings(path)
+        ]
     patterns += [*(file.parent.name for file in PROJECT_FILES), '.git/hooks']
     # `core.hooksPath` in a repository's config can point its hooks at any folder, around `.git/hooks/`; a linked
     # worktree's own config, with `extensions.worktreeConfig`, is in `.git/worktrees/<name>/`.

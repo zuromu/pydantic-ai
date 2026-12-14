@@ -2918,8 +2918,8 @@ per run rather than bound to the agent. The model is told to do the work itself 
 
 Outside `full`, a change to Pax's own settings always asks, and only you can approve it, one call at a time
 (the question offers no **Approve for this session**): a file write to your
-[Pax folder](#files) (its settings database, credential files, and `plugins/`), to the database and `plugins/`
-folder `--database` names, to any `.pax/` or `.clai/` folder, to `~/.gitconfig` or `$XDG_CONFIG_HOME/git/config`, or to a
+[Pax folder](#files) (its settings database, credential files, and `plugins/`), to the database, the sessions, plans, logs and
+other files Pax keeps beside it, and `plugins/` folder `--database` names, to any `.pax/` or `.clai/` folder, to `~/.gitconfig` or `$XDG_CONFIG_HOME/git/config`, or to a
 repository's `.git/hooks/`, `.git/config` or worktree `config.worktree`, or a submodule's `config`, `config.worktree` or `hooks/` under `.git/modules/` or `.git/worktrees/*/modules/` (where `core.hooksPath` can move the hooks); a shell command
 that names one of these in an argument or redirection, unless it only reads them with a program such as `cat` or
 `grep`; `pax config set` or `reset`, `pax --login`, and `pax plugins add`, `enable`, `disable`, or `remove`; and `git config`,
