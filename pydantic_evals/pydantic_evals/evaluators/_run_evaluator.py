@@ -89,7 +89,7 @@ async def run_evaluator(
             evaluator_name=evaluator_name,
             _span_name='evaluator: {evaluator_name}',
         ):
-            raw_results = await evaluate(ctx)
+            raw_results = _normalize_evaluator_output(await evaluate(ctx))
 
             try:
                 results = _EVALUATOR_OUTPUT_ADAPTER.validate_python(raw_results)
@@ -129,6 +129,39 @@ async def run_evaluator(
 _EVALUATOR_OUTPUT_ADAPTER = TypeAdapter[EvaluatorOutput](
     EvaluatorOutput, config=ConfigDict(revalidate_instances='always')
 )
+
+
+def _unwrap_array_scalar(value: Any) -> Any:
+    """Replace a scalar from an array library with the Python value it wraps.
+
+    `numpy.bool_` (and scalars from pandas, torch, ...) is not an instance of any builtin scalar
+    type, so pydantic's lax validation coerces it: a `numpy.bool_` becomes the float score `0.0`,
+    and a failed assertion then passes `assert_passed()`. These libraries expose the wrapped
+    Python value through `item()`, so no array library has to become a dependency.
+    """
+    if isinstance(value, (bool, int, float, str)):
+        return value
+    item = getattr(value, 'item', None)
+    if not callable(item):
+        return value
+    try:
+        python_value = item()
+    except Exception:  # `item()` is user code; an object we cannot unwrap keeps its old coercion
+        return value
+    return python_value if isinstance(python_value, (bool, int, float, str)) else value
+
+
+def _unwrap_evaluation_value(value: EvaluationScalar | EvaluationReason) -> EvaluationScalar | EvaluationReason:
+    if isinstance(value, EvaluationReason):
+        return EvaluationReason(value=_unwrap_array_scalar(value.value), reason=value.reason)
+    return _unwrap_array_scalar(value)
+
+
+def _normalize_evaluator_output(result: EvaluatorOutput) -> EvaluatorOutput:
+    """Unwrap array-library scalars before pydantic's lax validation coerces them (see `_unwrap_array_scalar`)."""
+    if isinstance(result, Mapping):
+        return {name: _unwrap_evaluation_value(value) for name, value in result.items()}
+    return _unwrap_evaluation_value(result)
 
 
 def _convert_to_mapping(

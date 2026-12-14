@@ -427,3 +427,53 @@ async def test_run_evaluator():
             }
         ]
     )
+
+
+class _ArrayScalar:
+    """Stand-in for an array-library scalar such as `numpy.bool_`.
+
+    It is not a `bool` subclass and converts to `float`, which is what made pydantic's lax
+    validation record it as the score `0.0`; `item()` returns the wrapped Python value.
+    """
+
+    def __init__(self, value: bool) -> None:
+        self._value = value
+
+    def item(self) -> bool:
+        return self._value
+
+    def __float__(self) -> float:
+        return float(self._value)
+
+
+async def test_run_evaluator_unwraps_array_library_scalars():
+    """A numpy-style bool is an assertion, not the 0.0 score that let `assert_passed()` pass.
+
+    numpy is not a dependency of pydantic-evals, so `_ArrayScalar` stands in for `numpy.bool_`
+    with the same shape: not a `bool`, `item()` returns one, and `float()` succeeds.
+    """
+    ctx = EvaluatorContext(
+        name='test',
+        inputs=dict[str, Any](),
+        metadata=None,
+        expected_output=None,
+        output=dict[str, Any](),
+        duration=0.0,
+        _span_tree=SpanTreeRecordingError('did not record spans'),
+        attributes={},
+        metrics={},
+    )
+
+    @dataclass
+    class ArrayScalarEvaluator(Evaluator):
+        def evaluate(self, ctx: EvaluatorContext) -> Any:
+            return {
+                'assertion': _ArrayScalar(False),
+                'reason': EvaluationReason(value=_ArrayScalar(True), reason='checked'),
+            }
+
+    results = await run_evaluator(ArrayScalarEvaluator(), ctx)
+    assert isinstance(results, list)
+    by_name = {result.name: result.value for result in results}
+    assert by_name == {'assertion': False, 'reason': True}
+    assert all(isinstance(value, bool) for value in by_name.values())

@@ -30,6 +30,7 @@ class ExactMatch(Evaluator):
 - Inherit from `Evaluator`
 - Implement `evaluate(self, ctx: EvaluatorContext) -> EvaluatorOutput`
 - Return `bool`, `int`, `float`, `str`, [`EvaluationReason`][pydantic_evals.evaluators.EvaluationReason], or `dict` of these
+- Scalars from array libraries are unwrapped with `item()` first, so a `numpy.bool_` counts as a `bool` assertion and a `numpy.int64` as an `int` score
 
 ## Function Evaluators
 
