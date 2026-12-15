@@ -2649,6 +2649,63 @@ async def test_openai_responses_moderation_stream(allow_model_requests: None, op
     )
 
 
+async def test_openai_responses_stream_incomplete_keeps_moderation(allow_model_requests: None):
+    """A stream that ends `response.incomplete` keeps the moderation results the terminal event carries.
+
+    `_process_response` reads `response.moderation` whatever the status, so the streamed response must too:
+    reading it only on `response.completed` drops it when the response stops at `max_output_tokens` (or any
+    other incomplete reason), although the API sends it on that event.
+    """
+    moderation = {
+        'input': {
+            'categories': {'harassment': False},
+            'category_applied_input_types': {'harassment': ['text']},
+            'category_scores': {'harassment': 0.01},
+            'flagged': False,
+            'model': 'omni-moderation-latest',
+            'type': 'moderation_result',
+        },
+        'output': {
+            'categories': {'harassment': False},
+            'category_applied_input_types': {'harassment': ['text']},
+            'category_scores': {'harassment': 0.02},
+            'flagged': False,
+            'model': 'omni-moderation-latest',
+            'type': 'moderation_result',
+        },
+    }
+    response = resp.Response.model_validate(
+        {
+            **_MINIMAL_RESPONSE,
+            'status': 'incomplete',
+            'incomplete_details': {'reason': 'max_output_tokens'},
+            'output': [],
+            'moderation': moderation,
+        }
+    )
+    stream = [
+        resp.ResponseCreatedEvent(
+            type='response.created',
+            response=response.model_copy(update={'status': 'in_progress', 'moderation': None}),
+            sequence_number=0,
+        ),
+        resp.ResponseIncompleteEvent(type='response.incomplete', response=response, sequence_number=1),
+    ]
+    mock_client = MockOpenAIResponses.create_mock_stream(stream)
+    model = OpenAIResponsesModel('gpt-4o', provider=OpenAIProvider(openai_client=mock_client))
+
+    async with model.request_stream(
+        [ModelRequest(parts=[UserPromptPart(content='hi')])], None, ModelRequestParameters()
+    ) as streamed:
+        async for _ in streamed:
+            pass
+
+    result = streamed.get()
+    assert result.provider_details is not None
+    assert result.provider_details['finish_reason'] == 'max_output_tokens'
+    assert result.provider_details['moderation'] == moderation
+
+
 async def test_openai_responses_moderation_block_policy(allow_model_requests: None, openai_api_key: str):
     """`policy.mode: 'block'` is validated by the API but was observed not to enforce (recorded 2026-07-22).
 

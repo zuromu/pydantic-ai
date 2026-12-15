@@ -169,6 +169,11 @@ class OpenAIResponsesStreamedResponse(StreamedResponse):
                 **(self.provider_details or {}),
                 'timestamp': number_to_datetime(response.created_at),
             }
+        if response.moderation:
+            self.provider_details = {
+                **(self.provider_details or {}),
+                'moderation': response.moderation.model_dump(),
+            }
         # Only terminal events report the tier that served the request; earlier ones echo the requested tier.
         if service_tier := response.service_tier:
             self.provider_details = {**(self.provider_details or {}), 'service_tier': service_tier}
@@ -377,12 +382,6 @@ class OpenAIResponsesStreamedResponse(StreamedResponse):
                     'finish_reason': raw_finish_reason,
                 }
                 self.finish_reason = RESPONSES_FINISH_REASON_MAP.get(raw_finish_reason)
-
-        if chunk.response.moderation:
-            self.provider_details = {
-                **(self.provider_details or {}),
-                'moderation': chunk.response.moderation.model_dump(),
-            }
 
     def _map_created(self, chunk: responses.ResponseCreatedEvent) -> None:
         self._set_state(chunk.response.status)
