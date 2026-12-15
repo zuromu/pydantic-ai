@@ -6655,8 +6655,8 @@ class ModelResponse:
                 parts.append(_otel_messages.text_part(part.content, include_content=settings.include_content))
             elif isinstance(part, ThinkingPart):
                 parts.append(
-                    _otel_messages.ThinkingPart(
-                        type='thinking',
+                    _otel_messages.ReasoningPart(
+                        type='reasoning',
                         **({'content': part.content} if settings.include_content else {}),
                     )
                 )

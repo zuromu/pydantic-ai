@@ -109,12 +109,12 @@ class BlobPart(TypedDict):
     content: NotRequired[str]
 
 
-class ThinkingPart(TypedDict):
-    type: Literal['thinking']
+class ReasoningPart(TypedDict):
+    type: Literal['reasoning']
     content: NotRequired[str]
 
 
-MessagePart: TypeAlias = 'TextPart | ToolCallPart | ToolCallResponsePart | MediaUrlPart | UriPart | FilePart | BinaryDataPart | BlobPart | ThinkingPart'
+MessagePart: TypeAlias = 'TextPart | ToolCallPart | ToolCallResponsePart | MediaUrlPart | UriPart | FilePart | BinaryDataPart | BlobPart | ReasoningPart'
 
 
 Role = Literal['system', 'user', 'assistant', 'tool']

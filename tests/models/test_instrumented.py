@@ -1997,14 +1997,14 @@ def test_message_with_thinking_parts():
                 'role': 'assistant',
                 'parts': [
                     {'type': 'text', 'content': 'text1'},
-                    {'type': 'thinking', 'content': 'thinking1'},
+                    {'type': 'reasoning', 'content': 'thinking1'},
                     {'type': 'text', 'content': 'text2'},
                 ],
             },
-            {'role': 'assistant', 'parts': [{'type': 'thinking', 'content': 'thinking2'}]},
+            {'role': 'assistant', 'parts': [{'type': 'reasoning', 'content': 'thinking2'}]},
             {
                 'role': 'assistant',
-                'parts': [{'type': 'thinking', 'content': 'thinking3'}, {'type': 'text', 'content': 'text3'}],
+                'parts': [{'type': 'reasoning', 'content': 'thinking3'}, {'type': 'text', 'content': 'text3'}],
             },
         ]
     )
