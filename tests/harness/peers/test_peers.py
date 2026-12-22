@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import os
 import re
 import weakref
 from collections.abc import AsyncIterator, Sequence
@@ -55,6 +56,7 @@ from pydantic_ai_harness.peers import (
     read_peer_message,
 )
 from pydantic_ai_harness.peers._inbox import InMemoryInbox
+from pydantic_ai_harness.peers._sqlite import _chmod_sidecars
 
 
 def message(text: str = 'hello', *, id: str = 'first') -> PeerMessage:
@@ -317,6 +319,24 @@ class TestPeers:
         assert any(item is not None and item.text == 'check auth' for item in delivered)
         assert await network.list_pending(receiving) == []
         assert await SqlitePeerNetwork(path).list_pending(receiving) == []
+
+    @pytest.mark.skipif(getattr(os, 'geteuid', None) is None, reason='posix permissions only')
+    def test_sqlite_peer_network_refuses_sticky_writable_parent_dir(self, tmp_path: Path) -> None:
+        parent = tmp_path / 'shared'
+        parent.mkdir()
+        os.chmod(parent, 0o1777)
+        with pytest.raises(UserError, match='group- or world-writable directory'):
+            SqlitePeerNetwork(parent / 'peers.sqlite')._ensure_initialized()
+
+    def test_sqlite_peer_network_refuses_sidecar_owned_by_other_user(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        path = tmp_path / 'peers.sqlite'
+        path.touch()
+        (tmp_path / 'peers.sqlite-wal').touch()
+        monkeypatch.setattr(os, 'geteuid', lambda: -1)
+        with pytest.raises(UserError, match='not owned by current user'):
+            _chmod_sidecars(path)
 
     async def test_arriving_mid_request_adds_one_request_to_the_same_run(self) -> None:
         started = anyio.Event()
